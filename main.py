@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Sylvia Voice Assistant - Entry Point
-Day 1: Working prototype with proper structure
+Sylvia Voice Assistant - Back to Working Version + Discord Fixes
+Let's fix what's broken: Discord opening and camera commands
 """
 
 import speech_recognition as sr
@@ -12,10 +12,11 @@ import time
 import subprocess
 import os
 import sys
+import psutil
 
 class SylviaAssistant:
     def __init__(self):
-        # Initialize speech recognition
+        # Initialize speech recognition - BACK TO ORIGINAL WORKING SETTINGS
         self.recognizer = sr.Recognizer()
         self.microphone = sr.Microphone()
         
@@ -24,20 +25,20 @@ class SylviaAssistant:
         self.tts.setProperty('rate', 180)  # Speaking rate
         self.tts.setProperty('volume', 0.8)  # Volume level
         
-        # Set up microphone
+        # Set up microphone - ORIGINAL WORKING METHOD
         print("Adjusting for ambient noise... Please wait.")
         with self.microphone as source:
             self.recognizer.adjust_for_ambient_noise(source, duration=2)
         print("Microphone calibrated!")
         
-        # Command mapping
+        # Enhanced command mapping with Discord fixes
         self.commands = {
             # App launching
             'open notepad': lambda: subprocess.Popen(['notepad.exe']),
-            'open chrome': lambda: self.open_app('chrome.exe'),
+            'open chrome': lambda: self.open_chrome(),
             'open calculator': lambda: subprocess.Popen(['calc.exe']),
             'open file explorer': lambda: subprocess.Popen(['explorer.exe']),
-            'open discord': lambda: self.open_app('Discord.exe'),
+            'open discord': lambda: self.open_discord(),
             
             # Window management
             'minimize window': lambda: pyautogui.hotkey('win', 'down'),
@@ -59,12 +60,12 @@ class SylviaAssistant:
             'next track': lambda: pyautogui.press('nexttrack'),
             'previous track': lambda: pyautogui.press('prevtrack'),
             
-            # Discord commands
-            'mute myself': lambda: pyautogui.hotkey('ctrl', 'shift', 'm'),
-            'deafen': lambda: pyautogui.hotkey('ctrl', 'shift', 'd'),
-            'end call': lambda: pyautogui.hotkey('ctrl', 'shift', 'h'),
-            'turn on camera': lambda: pyautogui.hotkey('ctrl', 'shift', 'o'),
-            'turn off camera': lambda: pyautogui.hotkey('ctrl', 'shift', 'o'),
+            # Discord commands - FIXED
+            'mute myself': lambda: self.discord_command('ctrl', 'shift', 'm'),
+            'deafen': lambda: self.discord_command('ctrl', 'shift', 'd'),
+            'end call': lambda: self.discord_command('ctrl', 'shift', 'h'),
+            'turn on camera': lambda: self.discord_command('ctrl', 'shift', 'o'),
+            'turn off camera': lambda: self.discord_command('ctrl', 'shift', 'o'),
             
             # Special commands
             'stop listening': lambda: self.stop_listening(),
@@ -81,33 +82,89 @@ class SylviaAssistant:
         self.tts.say(text)
         self.tts.runAndWait()
     
-    def open_app(self, app_name):
-        """Try to open an application by name"""
-        try:
-            subprocess.Popen([app_name])
-        except FileNotFoundError:
-            # Try common installation paths for different apps
-            common_paths = [
-                f"C:\\Program Files\\Google\\Chrome\\Application\\{app_name}",
-                f"C:\\Program Files (x86)\\Google\\Chrome\\Application\\{app_name}",
-                f"C:\\Users\\{os.getenv('USERNAME')}\\AppData\\Local\\Discord\\{app_name}",
-                f"C:\\Program Files\\Discord\\{app_name}",
-            ]
-            
-            for path in common_paths:
-                if os.path.exists(path):
-                    subprocess.Popen([path])
+    def open_chrome(self):
+        """Try to open Chrome properly"""
+        chrome_paths = [
+            "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+            "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        ]
+        
+        for path in chrome_paths:
+            if os.path.exists(path):
+                subprocess.Popen([path])
+                return
+        
+        # Fallback to Windows search
+        pyautogui.hotkey('win', 's')
+        time.sleep(0.5)
+        pyautogui.write('chrome')
+        time.sleep(0.5)
+        pyautogui.press('enter')
+    
+    def open_discord(self):
+        """Open Discord properly - check if running first"""
+        # Check if Discord is already running
+        for proc in psutil.process_iter(['pid', 'name']):
+            try:
+                if 'discord' in proc.info['name'].lower():
+                    print("Discord is already running - focusing window")
+                    # Use Alt+Tab to cycle to Discord
+                    pyautogui.hotkey('alt', 'tab')
+                    time.sleep(0.3)
+                    # If that doesn't work, try Windows search to focus
+                    pyautogui.hotkey('win', 's')
+                    time.sleep(0.3)
+                    pyautogui.write('discord')
+                    time.sleep(0.3)
+                    pyautogui.press('enter')
                     return
-            
-            # If not found, try using Windows search
-            pyautogui.hotkey('win', 's')
-            time.sleep(0.5)
-            pyautogui.write(app_name.replace('.exe', ''))
-            time.sleep(0.5)
-            pyautogui.press('enter')
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+        
+        # Discord not running, try to start it
+        discord_paths = [
+            f"C:\\Users\\{os.getenv('USERNAME')}\\AppData\\Local\\Discord\\Update.exe --processStart Discord.exe",
+            f"C:\\Users\\{os.getenv('USERNAME')}\\AppData\\Roaming\\Discord\\Update.exe --processStart Discord.exe",
+            "C:\\Program Files\\Discord\\Discord.exe",
+        ]
+        
+        for path in discord_paths:
+            if '--processStart' in path:
+                # Handle Update.exe with parameters
+                parts = path.split(' --processStart ')
+                if os.path.exists(parts[0]):
+                    subprocess.Popen([parts[0], '--processStart', parts[1]])
+                    print(f"Starting Discord via: {parts[0]}")
+                    return
+            elif os.path.exists(path):
+                subprocess.Popen([path])
+                print(f"Starting Discord via: {path}")
+                return
+        
+        # Fallback to Windows search
+        print("Using Windows search to find Discord")
+        pyautogui.hotkey('win', 's')
+        time.sleep(0.5)
+        pyautogui.write('discord')
+        time.sleep(0.5)
+        pyautogui.press('enter')
+    
+    def discord_command(self, *keys):
+        """Execute Discord command with retry logic"""
+        print(f"Executing Discord command: {'+'.join(keys)}")
+        
+        # Try the command multiple times to ensure it works
+        for attempt in range(2):
+            pyautogui.hotkey(*keys)
+            time.sleep(0.1)  # Small delay between attempts
+        
+        # Also try without Ctrl in case Discord changed shortcuts
+        if len(keys) == 3 and keys[0] == 'ctrl':
+            time.sleep(0.2)
+            pyautogui.hotkey(keys[1], keys[2])  # Try just Shift+key
     
     def listen_for_wake_word(self):
-        """Listen for the wake word 'Sylvia'"""
+        """Listen for the wake word 'Sylvia' - ORIGINAL WORKING VERSION"""
         with self.microphone as source:
             try:
                 # Listen for audio with timeout
@@ -115,6 +172,7 @@ class SylviaAssistant:
                 
                 # Recognize speech
                 text = self.recognizer.recognize_google(audio).lower()
+                print(f"Heard: '{text}'")  # Debug what we're hearing
                 
                 # Check if wake word is in the text
                 if self.wake_word in text:
@@ -234,8 +292,14 @@ class SylviaAssistant:
 def main():
     """Main function"""
     print("=" * 50)
-    print("      SYLVIA VOICE ASSISTANT - v0.1")
+    print("      SYLVIA VOICE ASSISTANT - v0.2")
     print("=" * 50)
+    print("\nFixes in this version:")
+    print("- Better Discord opening/launching")
+    print("- Enhanced Discord command reliability") 
+    print("- Debug output to see what I'm hearing")
+    print("- Back to proven speech recognition settings")
+    print("-" * 50)
     print("\nStarting Sylvia...")
     print("Say 'Hey Sylvia' followed by a command")
     print("Say 'Sylvia what can you do' to hear all commands")

@@ -73,8 +73,8 @@ setup(
     keywords="voice assistant, speech recognition, desktop automation, windows control",
     
     project_urls={
-        "Bug Reports": "https://github.com/yourusername/sylvia/issues",
-        "Source": "https://github.com/yourusername/sylvia",
-        "Documentation": "https://github.com/yourusername/sylvia/blob/main/README.md",
+        "Bug Reports": "https://github.com/shuaibu-oluwatunmise/sylvia/issues",
+        "Source": "https://github.com/shuaibu-oluwatunmise/sylvia",
+        "Documentation": "https://github.com/shuaibu-oluwatunmise/sylvia/blob/main/README.md",
     },
 )
