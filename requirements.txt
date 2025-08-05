@@ -1,0 +1,5 @@
+speechrecognition>=3.10.0
+pyaudio>=0.2.11
+pyttsx3>=2.90
+pyautogui>=0.9.54
+pywinauto>=0.6.8
